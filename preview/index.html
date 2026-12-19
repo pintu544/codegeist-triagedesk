@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriageDesk — preview (synthetic data)</title>
+<style>
+:root{--blue:#0052cc;--ink:#172b4d;--muted:#5e6c84;--line:#dfe1e6;--bg:#f4f5f7}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--blue);color:#fff;padding:20px 24px}header h1{margin:0;font-size:22px}
+header p{margin:6px 0 0;opacity:.92;max-width:760px}
+main{max-width:980px;margin:24px auto;padding:0 16px 48px}
+.banner{background:#fffae6;border:1px solid #ffe380;border-radius:6px;padding:12px 16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat,.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px}
+.stat b{font-size:26px;display:block}.stat span{color:var(--muted);font-size:13px}
+.card{margin-bottom:16px}h2{font-size:16px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.loz{display:inline-block;padding:2px 8px;border-radius:3px;font-size:12px;font-weight:700}
+.P1{background:#ffebe6;color:#bf2600}.P2{background:#eae6ff;color:#403294}.P3{background:#deebff;color:#0747a6}.P4{background:#e3fcef;color:#006644}
+button{background:var(--blue);color:#fff;border:0;border-radius:4px;padding:8px 14px;cursor:pointer;font-weight:600}
+select{padding:8px;border:1px solid var(--line);border-radius:4px;max-width:100%}
+small{color:var(--muted)}ul{margin:6px 0;padding-left:18px}
+@media(max-width:640px){table{font-size:13px}td:nth-child(3){display:none}}
+</style></head><body>
+<header><h1>TriageDesk</h1><p>Explainable, read-only issue triage for Jira — built on Atlassian Forge (UI Kit issue panel). Every score shows its reasons; nothing is edited behind your back.</p></header>
+<main>
+<div class="banner"><strong>Preview mirror with synthetic data.</strong> This page runs the exact triage engine from the Forge app on invented demo issues. The real app runs inside Jira via a Forge installation link.</div>
+<div class="grid" id="stats"></div>
+<section class="card"><h2>Inspect an issue</h2>
+<label>Issue <select id="pick"></select></label> <button id="rerun">Re-run triage</button>
+<div id="detail" style="margin-top:14px"></div></section>
+<section class="card"><h2>Queue, ranked by triage score</h2><div id="queue"></div>
+<p><small>Scoring: priority, age, staleness, unassigned, SLA proximity, hot labels, discussion and links — each point listed per issue. Owner suggestions cite related issues and current load.</small></p></section>
+</main>
+<script type="module">
+import { triageIssue } from './triage.js';
+import { makeSeedQueue } from './seed.js';
+const seed = makeSeedQueue();
+const pick = document.getElementById('pick');
+pick.innerHTML = seed.map(i=>`<option value="${i.key}">${i.key} — ${i.summary}</option>`).join('');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){
+  const issue = seed.find(i=>i.key===pick.value) || seed[0];
+  const r = triageIssue(issue, seed);
+  const s = r.queue.summary;
+  document.getElementById('stats').innerHTML =
+    [[s.total,'open issues'],[s.p1,'P1 — triage now'],[s.unassigned,'unassigned'],[s.stale,'stale (7d+ idle)'],[s.slaRisk,'at SLA risk']]
+    .map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+  document.getElementById('detail').innerHTML = `
+    <p><span class="loz ${r.triage.band}">${r.triage.band}</span> <strong>${esc(issue.key)}</strong>
+    · score ${r.triage.score}/100 · SLA: ${esc(r.triage.sla.label)}</p>
+    <p>${esc(r.triage.action)}</p>
+    <strong>Why this score</strong><ul>${r.triage.reasons.map(x=>`<li>+${x.points} — ${esc(x.label)}</li>`).join('')}</ul>
+    <p><strong>Owner:</strong> ${r.owner.current?esc(r.owner.current):'Unassigned.'}
+    ${r.owner.suggestion?`Suggested: <strong>${esc(r.owner.suggestion.name)}</strong> — ${esc(r.owner.suggestion.why)}`:''}</p>
+    ${r.duplicates.length?`<p><strong>Possible duplicates:</strong> ${r.duplicates.map(d=>`${esc(d.key)} (${Math.round(d.similarity*100)}% similar)`).join(', ')}</p>`:''}`;
+  document.getElementById('queue').innerHTML =
+    `<table><tr><th>Band</th><th>Issue</th><th>Owner</th><th>SLA</th><th>Score</th></tr>${
+    r.queue.issues.map(i=>`<tr><td><span class="loz ${i.triage.band}">${i.triage.band}</span></td>
+      <td><strong>${esc(i.key)}</strong> ${esc(i.summary)}</td><td>${esc(i.assignee||'—')}</td>
+      <td>${esc(i.triage.sla.label)}</td><td>${i.triage.score}</td></tr>`).join('')}</table>`;
+}
+pick.addEventListener('change', render);
+document.getElementById('rerun').addEventListener('click', render);
+render();
+</script></body></html>

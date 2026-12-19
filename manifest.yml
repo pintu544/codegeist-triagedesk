@@ -1,0 +1,26 @@
+modules:
+  jira:issuePanel:
+    - key: triagedesk-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: TriageDesk
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: resolvers/index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  # Replace with the app id issued when you register the app with the
+  # Forge CLI under your Atlassian developer account (see README).
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-YOUR-APP-ID
