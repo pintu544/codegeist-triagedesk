@@ -7,6 +7,6 @@
 - [x] Submission pack + scoring + own-voice demo script
 - [x] Forge register/deploy/install link (production v2, 20 Dec 2026)
 - [x] QA-audit hardening 20 Dec 2026: reasons sum to score, queue-sample labels, queue-error + Done states, priority/date/duplicate/owner fixes, 22 tests
-- [ ] Pintu-go: Forge redeploy + reinstall rehearsal of hardened build (not done by agent)
-- [ ] Pintu: record own-voice YouTube demo (<5 min, public)
-- [ ] Pintu: Devpost filing go before 23 Dec 2026 01:30 IST
+- [ ] Owner-go: Forge redeploy + reinstall rehearsal of hardened build (not done by agent)
+- [x] Demo video (own voice, 3:21, public): https://youtu.be/nZpDgmh-hp0
+- [x] Devpost filed 20 Dec 2026: https://devpost.com/software/triagedesk-explainable-issue-triage-for-jira

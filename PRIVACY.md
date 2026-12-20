@@ -12,4 +12,4 @@ inside the issue panel.
   third parties.
 - Uninstalling the app from a Jira site removes its access immediately.
 
-Support: pksharmagh4@gmail.com
+Support: https://github.com/pintu544/codegeist-triagedesk/issues

@@ -6,4 +6,4 @@ suggestions are deterministic heuristics computed from visible Jira fields and
 do not replace human judgement. The developer is not liable for decisions
 made based on TriageDesk output.
 
-Support: pksharmagh4@gmail.com
+Support: https://github.com/pintu544/codegeist-triagedesk/issues

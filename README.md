@@ -1,5 +1,7 @@
 # TriageDesk — explainable issue triage for Jira (Atlassian Forge)
 
+**Demo video:** https://youtu.be/nZpDgmh-hp0
+
 A read-only Forge app for Codegeist 2026 (Apps for software teams). Open any
 Jira issue and TriageDesk shows, inside the issue panel:
 
