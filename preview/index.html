@@ -28,8 +28,8 @@ small{color:var(--muted)}ul{margin:6px 0;padding-left:18px}
 <section class="card"><h2>Inspect an issue</h2>
 <label>Issue <select id="pick"></select></label> <button id="rerun">Re-run triage</button>
 <div id="detail" style="margin-top:14px"></div></section>
-<section class="card"><h2>Queue, ranked by triage score</h2><div id="queue"></div>
-<p><small>Scoring: priority, age, staleness, unassigned, SLA proximity, hot labels, discussion and links — each point listed per issue. Owner suggestions cite related issues and current load.</small></p></section>
+<section class="card"><h2>Queue sample, ranked by triage score</h2><p><small>Synthetic sample of 8 invented issues. In live Jira the queue is a sample of up to 50 least-recently updated open issues — counts, top-5, duplicates and owner load are sample-based, not whole-project totals.</small></p><div id="queue"></div>
+<p><small>Scoring: priority, age, staleness, unassigned, due-date proximity, hot labels, discussion and links — each point listed per issue. Owner suggestions cite related issues and current load.</small></p></section>
 </main>
 <script type="module">
 import { triageIssue } from './triage.js';
@@ -43,18 +43,18 @@ function render(){
   const r = triageIssue(issue, seed);
   const s = r.queue.summary;
   document.getElementById('stats').innerHTML =
-    [[s.total,'open issues'],[s.p1,'P1 — triage now'],[s.unassigned,'unassigned'],[s.stale,'stale (7d+ idle)'],[s.slaRisk,'at SLA risk']]
+    [[s.total,'open in sample'],[s.p1,'P1 in sample — triage now'],[s.unassigned,'unassigned in sample'],[s.stale,'stale in sample (7d+ idle)'],[s.slaRisk,'due-date risk in sample (overdue or due ≤72h)']]
     .map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
   document.getElementById('detail').innerHTML = `
     <p><span class="loz ${r.triage.band}">${r.triage.band}</span> <strong>${esc(issue.key)}</strong>
-    · score ${r.triage.score}/100 · SLA: ${esc(r.triage.sla.label)}</p>
+    · score ${r.triage.score}/100${r.triage.capped?` (capped; raw ${r.triage.rawScore}, points scaled to sum to the score)`:''} · Due: ${esc(r.triage.sla.label)}</p>
     <p>${esc(r.triage.action)}</p>
-    <strong>Why this score</strong><ul>${r.triage.reasons.map(x=>`<li>+${x.points} — ${esc(x.label)}</li>`).join('')}</ul>
+    <strong>Why this score</strong> (points sum to the score)<ul>${r.triage.reasons.map(x=>`<li>+${x.points} — ${esc(x.label)}</li>`).join('')}</ul>
     <p><strong>Owner:</strong> ${r.owner.current?esc(r.owner.current):'Unassigned.'}
-    ${r.owner.suggestion?`Suggested: <strong>${esc(r.owner.suggestion.name)}</strong> — ${esc(r.owner.suggestion.why)}`:''}</p>
-    ${r.duplicates.length?`<p><strong>Possible duplicates:</strong> ${r.duplicates.map(d=>`${esc(d.key)} (${Math.round(d.similarity*100)}% similar)`).join(', ')}</p>`:''}`;
+    ${r.owner.suggestion?`Suggested: <strong>${esc(r.owner.suggestion.name)}</strong> — ${esc(r.owner.suggestion.why)}`:esc(r.owner.suggestionNote||'')}</p>
+    ${r.duplicates.length?`<p><strong>Possible duplicates (summary similarity, sample):</strong> ${r.duplicates.map(d=>`${esc(d.key)} (${Math.round(d.similarity*100)}% similar)`).join(', ')}</p>`:''}`;
   document.getElementById('queue').innerHTML =
-    `<table><tr><th>Band</th><th>Issue</th><th>Owner</th><th>SLA</th><th>Score</th></tr>${
+    `<table><tr><th>Band</th><th>Issue</th><th>Owner</th><th>Due</th><th>Score</th></tr>${
     r.queue.issues.map(i=>`<tr><td><span class="loz ${i.triage.band}">${i.triage.band}</span></td>
       <td><strong>${esc(i.key)}</strong> ${esc(i.summary)}</td><td>${esc(i.assignee||'—')}</td>
       <td>${esc(i.triage.sla.label)}</td><td>${i.triage.score}</td></tr>`).join('')}</table>`;

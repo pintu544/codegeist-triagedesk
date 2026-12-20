@@ -5,6 +5,8 @@
 - [x] Labelled static preview mirror + personal Vercel deploy
 - [x] Public GitHub repo, description/homepage/topics, PII scan
 - [x] Submission pack + scoring + own-voice demo script
-- [ ] Pintu: Atlassian developer licence + forge register/deploy/install link
+- [x] Forge register/deploy/install link (production v2, 20 Dec 2026)
+- [x] QA-audit hardening 20 Dec 2026: reasons sum to score, queue-sample labels, queue-error + Done states, priority/date/duplicate/owner fixes, 22 tests
+- [ ] Pintu-go: Forge redeploy + reinstall rehearsal of hardened build (not done by agent)
 - [ ] Pintu: record own-voice YouTube demo (<5 min, public)
 - [ ] Pintu: Devpost filing go before 23 Dec 2026 01:30 IST

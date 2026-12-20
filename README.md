@@ -3,13 +3,19 @@
 A read-only Forge app for Codegeist 2026 (Apps for software teams). Open any
 Jira issue and TriageDesk shows, inside the issue panel:
 
-- a 0–100 triage score and P1–P4 band, with **every point explained**
-  (priority, age, staleness, unassigned, SLA proximity, hot labels, activity)
-- SLA risk and stale flags
-- possible duplicates (summary similarity)
-- an evidence-based owner suggestion (related-issue history vs current load)
-- the project queue at a glance: P1 / unassigned / stale / SLA-risk counts
-  and the five highest-scored open issues
+- a 0–100 triage score and P1–P4 band, with **every point explained and
+  summing to the displayed score** (priority, age, staleness, unassigned,
+  due-date proximity, hot labels, activity; when raw points exceed 100 the
+  score is capped and the points are scaled proportionally, labelled as such)
+- due-date risk and stale flags (date-only due dates read as end-of-day IST;
+  unreadable dates are flagged, never guessed; Done/closed issues show
+  "closed — no triage needed")
+- possible duplicates (summary-token similarity, Unicode-aware)
+- a related-issue owner suggestion (related-issue history vs current load;
+  no suggestion when related owners are heavily loaded)
+- a **queue sample** at a glance: up to 50 least-recently updated open
+  issues — P1 / unassigned / stale / due-date-risk counts and the top 5 are
+  sample-based, not whole-project totals, and are labelled that way
 
 No AI black box, no edits, no data leaving Atlassian: one scope
 (`read:jira-work`), `asUser()` reads, deterministic logic with unit tests.
@@ -18,23 +24,26 @@ No AI black box, no edits, no data leaving Atlassian: one scope
 A static mirror at https://codegeist-triagedesk-preview.vercel.app running the same engine on invented demo issues is deployed
 separately and labelled as synthetic. The real app runs inside Jira.
 
-## Install on your Jira site (judges / teammates)
-1. Get a free Atlassian Cloud developer licence/site and the Forge CLI:
-   `npm install -g @forge/cli`, then `forge login`.
-2. In this repo: `npm install`.
-3. Register the app under your account so `manifest.yml` gets your app id
-   (the checked-in id is a placeholder): `forge register`
-   (follow the CLI prompts; verify the id in `manifest.yml` changed).
-4. Deploy: `forge deploy` (use `--environment production` for the
-   shareable build).
-5. Install on your site: `forge install` and pick your Jira site;
-   approve the single `read:jira-work` scope.
-6. Open any issue → TriageDesk panel. To share with judges: developer
-   console → your app → Distribution → enable Sharing → copy the
-   installation link (regenerating it invalidates the previous link).
+## Install on your Jira site (judges)
+Use the installation link — do **not** register your own copy. You need a
+Jira Cloud site where you are an admin; approve the single
+`read:jira-work` scope, then open any issue → TriageDesk panel.
+
+Installation link: https://developer.atlassian.com/console/install/fadef00d-e388-4a68-9b39-4acffd9828ce?signature=AYABeA6AhxVJpYLFwLOqO3WyYoAAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBwBpMqjdQTprSv9czNf7RmgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDMYHcQq6IgJGd3x4qAIBEIA7An5hhNsV0Vml1kQJ09g1Boyn96K9FUNGLUrXcKkvyPHE1MsEa2AkIP5feovwa3kqHI0ovuIpqmKS1AQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEz2tgnViaNQ9p77KBk%2BsBNAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMDe90hy48Wa5dvYqtAgEQgDsp5nooMJBu8zPRUXi09swL7jBvZdEhR%2Bz0iSOKEmSjsM9bPRJ3vkMv1kmslP%2BT%2BvAEW%2FrICsBKB7TASAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAQxnCkdwfR8EwTdGPy62vyYAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzGE3YxQqznv%2BjTdl8CARCAO4Df3RChdg8KEIsR4aOKmlXAE5DQa44%2FTI1inXgiw4fnFe52lXUvVuzIqoHYXdNMr3g60Yk3Y9Qidv9NAgAAAAAMAAAQAAAAAAAAAAAAAAAAALitP61exTGj3frwika8isf%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIK9S0USy%2F8hzsaNNnGvrozk33XClR%2FgGqtgQqH6C%2B%2FWtbVT%2FxyFnkArKciFQZauUAWM1vCIFqNUl8U9BRn0xo%2F4Tk%3D&product=jira
+
+Seed recipe: create 3–4 issues with varied priority (one Highest +
+unassigned + a hot label like `incident` + due date within 24h scores P1),
+one near-duplicate summary pair, and one Done issue (shows "closed — no
+triage needed"). No configuration needed.
+
+## Build your own copy (developers only)
+The checked-in `manifest.yml` app id is the real registered TriageDesk app
+id, not a placeholder. To fork: `npm install -g @forge/cli`, `forge login`,
+`npm install`, `forge register` (writes your own app id), `forge deploy`,
+`forge install`.
 
 ## Develop / test
-- `npm test` — 9 unit tests over the pure triage engine (Node ≥22).
+- `npm test` — 22 unit tests over the pure triage engine (Node ≥22).
 - Engine: `src/lib/triage.js`; synthetic seed: `src/lib/seed.js`
   (labelled demo data only); resolver: `src/resolvers/index.js`;
   UI Kit panel: `src/frontend/index.jsx`; manifest: `manifest.yml`.
@@ -42,5 +51,10 @@ separately and labelled as synthetic. The real app runs inside Jira.
 
 ## Honest limits
 Duplicate detection is summary-token similarity, not semantic search.
-Owner suggestion uses only the fetched queue (≤50 open issues). SLA uses the
-issue due date; teams with custom SLA fields would map them in the resolver.
+Owner suggestion, duplicates, counts and top-5 use only the fetched queue
+sample (up to 50 least-recently updated open issues) and are labelled
+sample-based. Due-date risk uses the issue due date (end-of-day IST for
+date-only values); teams with custom SLA fields would map them in the
+resolver. Unknown/custom priorities are scored low and labelled, never
+guessed. If the queue search fails, the panel says so explicitly instead of
+presenting a 1-issue queue as the project.
