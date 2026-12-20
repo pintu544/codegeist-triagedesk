@@ -21,6 +21,4 @@ app:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
-  # Replace with the app id issued when you register the app with the
-  # Forge CLI under your Atlassian developer account (see README).
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-YOUR-APP-ID
+  id: ari:cloud:ecosystem::app/fadef00d-e388-4a68-9b39-4acffd9828ce
