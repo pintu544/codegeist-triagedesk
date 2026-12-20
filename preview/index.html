@@ -26,7 +26,7 @@ small{color:var(--muted)}ul{margin:6px 0;padding-left:18px}
 <div class="banner"><strong>Preview mirror with synthetic data.</strong> This page runs the exact triage engine from the Forge app on invented demo issues. The real app runs inside Jira via a Forge installation link.</div>
 <div class="grid" id="stats"></div>
 <section class="card"><h2>Inspect an issue</h2>
-<label>Issue <select id="pick"></select></label> <button id="rerun">Re-run triage</button>
+<label>Issue <select id="pick"></select></label> <button id="rerun" type="button">Re-run triage</button> <small id="lastrun" aria-live="polite"></small>
 <div id="detail" style="margin-top:14px"></div></section>
 <section class="card"><h2>Queue sample, ranked by triage score</h2><p><small>Synthetic sample of 8 invented issues. In live Jira the queue is a sample of up to 50 least-recently updated open issues — counts, top-5, duplicates and owner load are sample-based, not whole-project totals.</small></p><div id="queue"></div>
 <p><small>Scoring: priority, age, staleness, unassigned, due-date proximity, hot labels, discussion and links — each point listed per issue. Owner suggestions cite related issues and current load.</small></p></section>
@@ -62,12 +62,33 @@ function render(){
       <td>${esc(i.triage.sla.label)}</td><td>${i.triage.score}</td></tr>`).join('')}</table>`;
 }
 pick.addEventListener('change', render);
-document.getElementById('rerun').addEventListener('click', () => {
+const rerunBtn = document.getElementById('rerun');
+const lastRun = document.getElementById('lastrun');
+let runCount = 0;
+function stampRun() {
+  runCount += 1;
+  lastRun.textContent = `Last run ${new Date().toLocaleTimeString()} · run #${runCount} — synthetic seed regenerated, scores recomputed`;
+}
+rerunBtn.addEventListener('click', () => {
   const selected = pick.value;
-  seed = makeSeedQueue();
-  fillPick();
-  pick.value = selected;
-  render();
+  rerunBtn.disabled = true;
+  rerunBtn.textContent = 'Re-running…';
+  // Let the button state paint before the (instant) recompute, so the click
+  // is visibly acknowledged even though the synthetic seed is deterministic.
+  requestAnimationFrame(() => setTimeout(() => {
+    seed = makeSeedQueue();
+    fillPick();
+    pick.value = selected;
+    render();
+    stampRun();
+    rerunBtn.disabled = false;
+    rerunBtn.textContent = 'Re-run triage';
+    const detail = document.getElementById('detail');
+    detail.style.transition = 'opacity .15s';
+    detail.style.opacity = '0.35';
+    requestAnimationFrame(() => { detail.style.opacity = '1'; });
+  }, 250));
 });
 render();
+stampRun();
 </script></body></html>
