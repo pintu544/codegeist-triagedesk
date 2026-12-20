@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Button, Inline, Lozenge, SectionMessage, Spinner, Stack, Strong, Text,
   useProductContext,
@@ -11,29 +11,43 @@ const App = () => {
   const context = useProductContext();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const requestId = useRef(0);
   const issueKey = context?.extension?.issue?.key;
+  const timeZone = context?.timezone;
 
   const load = () => {
+    const id = ++requestId.current;
     setError(null);
-    invoke('getTriage', { issueKey }).then(setData).catch((e) => setError(String(e)));
+    setLoading(true);
+    invoke('getTriage', { issueKey, timeZone })
+      .then((result) => { if (requestId.current === id) setData(result); })
+      .catch((e) => { if (requestId.current === id) setError(String(e)); })
+      .finally(() => { if (requestId.current === id) setLoading(false); });
   };
-  useEffect(load, [issueKey]);
+  // Wait for the product context: invoking before it loads returns the
+  // synthetic demo, which would flash (or, if it resolves last, stick)
+  // on a real issue. Stale responses are dropped by request id above.
+  useEffect(() => { if (context) load(); }, [context, issueKey]);
 
-  if (error) {
+  if (error || data?.mode === 'error') {
     return (
-      <SectionMessage appearance="error">
-        <Text>TriageDesk could not load: {error}</Text>
-      </SectionMessage>
+      <Stack space="space.150">
+        <SectionMessage appearance="error">
+          <Text>{error ? `TriageDesk could not load: ${error}` : data.error}</Text>
+        </SectionMessage>
+        <Button appearance="primary" onClick={load}>Retry</Button>
+      </Stack>
     );
   }
-  if (!data) return <Spinner />;
+  if (!context || !data) return <Spinner />;
 
   const { issue, triage, duplicates, owner, queue, mode, queueError, queueMeta, error: loadError } = data;
   return (
     <Stack space="space.150">
       {mode === 'synthetic-demo' && (
         <SectionMessage appearance="warning">
-          <Text>Synthetic demo data — install on a Jira site to triage real issues.{loadError ? ` (Live read failed: ${loadError})` : ''}</Text>
+          <Text>Synthetic demo data — no live issue context, so nothing here is a real Jira issue.{loadError ? ` (Live read failed: ${loadError})` : ''}</Text>
         </SectionMessage>
       )}
       {queueError && (
@@ -49,8 +63,8 @@ const App = () => {
 
       <Text><Strong>Why this score</Strong></Text>
       <Stack space="space.050">
-        {triage.reasons.map((r) => (
-          <Text key={r.label}>+{r.points} — {r.label}</Text>
+        {triage.reasons.map((r, idx) => (
+          <Text key={`${idx}-${r.label}`}>+{r.points} — {r.label}</Text>
         ))}
       </Stack>
 
@@ -76,7 +90,7 @@ const App = () => {
       <Text><Strong>Queue sample at a glance</Strong></Text>
       <Text>
         {queueMeta?.note || queue.sample?.note}
-        {queueMeta?.truncated ? ' Sample is full (50) — the project has more open issues than shown.' : ''}
+        {queueMeta?.truncated ? ` Sample is full (${queueMeta.limit}) — the project may have more open issues than shown.` : ''}
       </Text>
       <Text>
         In sample: {queue.summary.total} open · {queue.summary.p1} P1 · {queue.summary.unassigned} unassigned
@@ -92,7 +106,7 @@ const App = () => {
         ))}
       </Stack>
 
-      <Button appearance="primary" onClick={load}>Re-run triage</Button>
+      <Button appearance="primary" onClick={load}>{loading ? 'Re-running…' : 'Re-run triage'}</Button>
       <Text>Read-only: TriageDesk never edits issues. Every point above is explained and the points sum to the score.</Text>
     </Stack>
   );

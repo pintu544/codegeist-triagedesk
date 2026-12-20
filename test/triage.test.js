@@ -179,3 +179,72 @@ test('P2: duplicate hot labels do not double-count; queue due-risk includes due-
   // DEMO-102 due in 2d (high) must count alongside overdue/critical.
   assert.ok(q.summary.slaRisk >= 4, `slaRisk=${q.summary.slaRisk}`);
 });
+
+// --- Regression tests: Kiro QA round 2, 20 Dec 2026 ---
+
+test('P2: impossible calendar dates are unreadable, never rolled over', () => {
+  for (const d of ['2026-02-30', '2026-13-01', '2026-02-30T10:00:00Z', '2026-04-31']) {
+    assert.equal(slaRisk({ dueDate: d }, NOW).level, 'invalid', d);
+  }
+  assert.notEqual(slaRisk({ dueDate: '2028-02-29' }, NOW).level, 'invalid'); // leap day is real
+});
+
+test('P2: date-only due date is end-of-day in the viewer timezone', () => {
+  const eveningUtc = Date.UTC(2026, 11, 20, 19, 0); // 14:00 in New York, 00:30 IST next day
+  assert.notEqual(slaRisk({ dueDate: '2026-12-20' }, eveningUtc, 'America/New_York').level, 'overdue');
+  assert.equal(slaRisk({ dueDate: '2026-12-20' }, eveningUtc, 'Asia/Kolkata').level, 'overdue');
+  assert.equal(slaRisk({ dueDate: '2026-12-20' }, eveningUtc, 'Not/AZone').level, 'overdue'); // IST fallback
+});
+
+test('P2: overdue/due labels use hours under a day / 72h, not rounded days', () => {
+  assert.equal(slaRisk({ dueDate: new Date(NOW - 60000).toISOString() }, NOW).label, 'Overdue by 1h');
+  assert.equal(slaRisk({ dueDate: new Date(NOW - 25 * 3600000).toISOString() }, NOW).label, 'Overdue by 1d');
+  assert.equal(slaRisk({ dueDate: new Date(NOW + 36 * 3600000).toISOString() }, NOW).label, 'Due in 36h');
+});
+
+test('P2: exactly-50 sample is complete when search says isLast; 51st issue is disclosed', () => {
+  const q50 = Array.from({ length: 50 }, (_, i) => ({ ...base, key: `P-${i}` }));
+  const exact = buildQueue(q50[0], q50, null, false);
+  assert.equal(exact.queueMeta.truncated, false);
+  assert.equal(exact.queueMeta.complete, true);
+  const plusCurrent = buildQueue({ ...base, key: 'P-999' }, q50, null, true);
+  assert.equal(plusCurrent.queue.length, 51);
+  assert.match(plusCurrent.queueMeta.note, /plus this issue/);
+  assert.equal(buildQueue(q50[0], q50, null, null).queueMeta.truncated, true); // unknown: may have more
+});
+
+test('P2: owner identity uses accountId, all components, deduped labels', () => {
+  const issue = { ...base, key: 'T-20', assignee: null, components: ['auth', 'payments'], labels: ['customer'] };
+  const queue = [
+    { ...base, key: 'T-21', assignee: 'John Smith', assigneeId: 'acc-1', components: ['payments'], labels: ['customer', 'Customer', 'customer'] },
+    { ...base, key: 'T-22', assignee: 'John Smith', assigneeId: 'acc-2', components: ['other'], labels: [] },
+  ];
+  const o = suggestOwner(issue, queue);
+  assert.equal(o.suggestion.name, 'John Smith');
+  assert.equal(o.suggestion.load, 1); // not merged with the other John Smith
+  assert.equal(o.load.length, 2);
+});
+
+test('P2: no reassignment suggested when current owner already fits best', () => {
+  const issue = { ...base, key: 'T-30', assignee: 'Asha', assigneeId: 'a1', component: 'payments', labels: ['customer'] };
+  const queue = [issue,
+    { ...base, key: 'T-31', assignee: 'Asha', assigneeId: 'a1', component: 'payments', labels: ['customer'] },
+    { ...base, key: 'T-32', assignee: 'Ravi', assigneeId: 'r1', component: 'payments', labels: [] }];
+  const o = suggestOwner(issue, queue);
+  assert.equal(o.suggestion, null);
+  assert.match(o.suggestionNote, /already owns related/);
+});
+
+test('P2: junk field shapes never crash scoring', () => {
+  const r = scoreIssue({ ...base, labels: 'incident', commentsCount: 'many', linksCount: null }, NOW);
+  assert.ok(r.reasons.some((x) => x.label.includes('incident')));
+  assert.equal(isDone({ statusCategory: ' done ', status: 'In Progress' }), true);
+});
+
+test('P3: preview engine mirror cannot drift from src', async () => {
+  const { readFile } = await import('node:fs/promises');
+  assert.equal(await readFile(new URL('../preview/triage.js', import.meta.url), 'utf8'),
+               await readFile(new URL('../src/lib/triage.js', import.meta.url), 'utf8'));
+  assert.equal(await readFile(new URL('../preview/seed.js', import.meta.url), 'utf8'),
+               await readFile(new URL('../src/lib/seed.js', import.meta.url), 'utf8'));
+});

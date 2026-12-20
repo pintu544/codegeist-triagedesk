@@ -16,11 +16,19 @@ export const HOT_LABELS = ['incident', 'customer', 'blocker', 'security', 'outag
 export const QUEUE_SAMPLE = {
   limit: 50,
   order: 'least-recently updated first',
-  note: 'Queue sample: up to 50 least-recently updated open issues. Counts, top-5, duplicates and owner load are sample-based, not whole-project totals.',
+  note: 'Queue sample: up to 50 least-recently updated open issues, plus this issue if it falls outside that sample. Counts, top-5, duplicates and owner load are sample-based, not whole-project totals.',
 };
 const DAY = 24 * 60 * 60 * 1000;
 const STOPWORDS = new Set(['the', 'for', 'with', 'and', 'from', 'this', 'that', 'when', 'after', 'before', 'into', 'not', 'are', 'was', 'has', 'have']);
 const daysBetween = (a, b) => Math.max(0, (b - a) / DAY);
+// Jira returns labels/components as arrays; tolerate a bare string or junk
+// from other callers instead of crashing the panel.
+export const asArray = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+const labelSet = (issue) => new Set(asArray(issue?.labels).map((l) => String(l).trim().toLowerCase()).filter(Boolean));
+const componentSet = (issue) => new Set(
+  [...asArray(issue?.components), ...(issue?.component ? [issue.component] : [])]
+    .map((c) => String(c).trim().toLowerCase()).filter(Boolean),
+);
 const tokens = (s) =>
   new Set(String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\p{M} ]/gu, ' ')
     .split(/\s+/).filter((w) => w.length > 1 && !STOPWORDS.has(w)));
@@ -35,29 +43,68 @@ export function jaccard(a, b) {
 
 export function isDone(issue) {
   if (!issue) return false;
-  const cat = String(issue.statusCategory || '').toLowerCase();
+  const cat = String(issue.statusCategory || '').trim().toLowerCase();
   if (cat) return cat === 'done';
   return ['done', 'closed'].includes(String(issue.status || '').trim().toLowerCase());
 }
 
-function parseDue(dueDate) {
+export const DEFAULT_TIME_ZONE = 'Asia/Kolkata';
+
+function tzOffsetMs(timeZone, utcMs) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const v = Object.fromEntries(parts.map((x) => [x.type, +x.value]));
+  return Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second) - utcMs;
+}
+
+// End of the given calendar day in the viewer's timezone (IST by default,
+// matching the documented behaviour; the panel passes context.timezone).
+function endOfDayMs(y, mo, d, timeZone) {
+  const guess = Date.UTC(y, mo - 1, d, 23, 59, 59);
+  try {
+    let result = guess - tzOffsetMs(timeZone || DEFAULT_TIME_ZONE, guess);
+    result = guess - tzOffsetMs(timeZone || DEFAULT_TIME_ZONE, result);
+    return result;
+  } catch {
+    return Date.UTC(y, mo - 1, d, 18, 29, 59); // unknown tz: end-of-day IST
+  }
+}
+
+function parseDue(dueDate, timeZone) {
   const s = String(dueDate).trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], 18, 29, 59);
+  if (m) {
+    const [y, mo, d] = [+m[1], +m[2], +m[3]];
+    // Date.UTC rolls impossible dates over (2026-02-30 -> 2 Mar); reject
+    // them as unreadable instead of silently scoring a different day.
+    const probe = new Date(Date.UTC(y, mo - 1, d));
+    if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return NaN;
+    return endOfDayMs(y, mo, d, timeZone);
+  }
+  const dt = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(s);
+  if (dt) {
+    const probe = new Date(Date.UTC(+dt[1], +dt[2] - 1, +dt[3]));
+    if (probe.getUTCMonth() !== +dt[2] - 1 || probe.getUTCDate() !== +dt[3]) return NaN;
+  }
   return new Date(s).getTime();
 }
 
-export function slaRisk(issue, now = Date.now()) {
+export function slaRisk(issue, now = Date.now(), timeZone = DEFAULT_TIME_ZONE) {
   if (!issue.dueDate) return { level: 'none', label: 'No due date set' };
-  const due = parseDue(issue.dueDate);
+  const due = parseDue(issue.dueDate, timeZone);
   if (!Number.isFinite(due)) {
     return { level: 'invalid', label: 'Due date unreadable — check the issue, not guessed' };
   }
   const hrs = (due - now) / 3600000;
-  if (hrs < 0) return { level: 'overdue', label: `Overdue by ${Math.ceil(-hrs / 24)}d`, hoursLeft: hrs };
+  if (hrs < 0) {
+    const late = -hrs;
+    const label = late < 24 ? `Overdue by ${Math.max(1, Math.ceil(late))}h` : `Overdue by ${Math.floor(late / 24)}d`;
+    return { level: 'overdue', label, hoursLeft: hrs };
+  }
   if (hrs === 0) return { level: 'critical', label: 'Due now', hoursLeft: hrs };
-  if (hrs <= 24) return { level: 'critical', label: `Due in ${Math.max(1, Math.round(hrs))}h`, hoursLeft: hrs };
-  if (hrs <= 72) return { level: 'high', label: `Due in ${Math.round(hrs / 24)}d`, hoursLeft: hrs };
+  if (hrs <= 72) return { level: hrs <= 24 ? 'critical' : 'high', label: `Due in ${Math.max(1, Math.round(hrs))}h`, hoursLeft: hrs };
   return { level: 'ok', label: `Due in ${Math.round(hrs / 24)}d`, hoursLeft: hrs };
 }
 
@@ -85,8 +132,8 @@ function scaleReasons(reasons, rawScore, score) {
   return scaled.map(({ frac, ...r }) => r);
 }
 
-export function scoreIssue(issue, now = Date.now()) {
-  const sla = slaRisk(issue, now);
+export function scoreIssue(issue, now = Date.now(), timeZone = DEFAULT_TIME_ZONE) {
+  const sla = slaRisk(issue, now, timeZone);
   if (isDone(issue)) {
     return {
       key: issue.key, score: 0, rawScore: 0, capped: false, band: 'P4',
@@ -110,10 +157,10 @@ export function scoreIssue(issue, now = Date.now()) {
   if (sla.level === 'overdue') add('Due date overdue', 25);
   else if (sla.level === 'critical') add('Due within 24h', 20);
   else if (sla.level === 'high') add('Due within 72h', 10);
-  const hot = [...new Set((issue.labels || []).map((l) => String(l).toLowerCase()).filter((l) => HOT_LABELS.includes(l)))];
+  const hot = [...labelSet(issue)].filter((l) => HOT_LABELS.includes(l));
   if (hot.length) add(`Hot labels: ${hot.join(', ')}`, Math.min(24, hot.length * 12));
-  if ((issue.commentsCount || 0) >= 5) add('Active discussion (5+ comments)', 5);
-  if ((issue.linksCount || 0) >= 3) add('Blocks / linked to 3+ issues', 5);
+  if (Number(issue.commentsCount) >= 5) add('Active discussion (5+ comments)', 5);
+  if (Number(issue.linksCount) >= 3) add('Blocks / linked to 3+ issues', 5);
   const rawScore = raw.reduce((s, r) => s + r.points, 0);
   const score = Math.min(100, rawScore);
   const reasons = scaleReasons(raw, rawScore, score);
@@ -130,33 +177,42 @@ export function scoreIssue(issue, now = Date.now()) {
 export function findDuplicates(issue, queue, threshold = 0.5) {
   return queue
     .filter((o) => o.key !== issue.key && !isDone(o))
-    .map((o) => ({ key: o.key, summary: o.summary, similarity: Math.round(jaccard(issue.summary, o.summary) * 100) / 100 }))
-    .filter((d) => d.similarity >= threshold)
+    .map((o) => ({ key: o.key, summary: o.summary, raw: jaccard(issue.summary, o.summary) }))
+    .filter((d) => d.raw >= threshold)
+    .map(({ raw, ...d }) => ({ ...d, similarity: Math.round(raw * 100) / 100 }))
     .sort((a, b) => b.similarity - a.similarity)
     .slice(0, 3);
 }
 
 export function suggestOwner(issue, queue) {
-  const issueLabels = new Set((issue.labels || []).map((l) => String(l).toLowerCase()));
+  const issueLabels = labelSet(issue);
+  const issueComponents = componentSet(issue);
+  // Identity is the Jira accountId when present: two different people can
+  // share a display name and must not merge load/evidence.
+  const identity = (i) => i.assigneeId || i.assignee || null;
+  const currentId = identity(issue);
   const people = new Map();
   for (const o of queue) {
     if (!o.assignee || isDone(o)) continue;
-    const p = people.get(o.assignee) || { name: o.assignee, load: 0, expertise: 0, evidence: [] };
+    const id = identity(o);
+    const p = people.get(id) || { id, name: o.assignee, load: 0, expertise: 0, evidence: [] };
     p.load += 1;
-    const sameComponent = issue.component && o.component === issue.component;
-    const shared = (o.labels || []).filter((l) => issueLabels.has(String(l).toLowerCase()));
+    const sameComponent = [...componentSet(o)].some((c) => issueComponents.has(c));
+    const shared = [...labelSet(o)].filter((l) => issueLabels.has(l));
     if (o.key !== issue.key && (sameComponent || shared.length)) {
       p.expertise += sameComponent ? 2 : 0;
       p.expertise += shared.length;
       p.evidence.push(o.key);
     }
-    people.set(o.assignee, p);
+    people.set(id, p);
   }
   const ranked = [...people.values()]
     .map((p) => ({ ...p, fit: p.expertise * 10 - p.load * 8 }))
     .sort((a, b) => b.fit - a.fit);
-  const best = ranked.find((p) => p.name !== issue.assignee && p.expertise > 0 && p.fit > 0) || null;
-  const anyExpertise = ranked.some((p) => p.name !== issue.assignee && p.expertise > 0);
+  const eligible = ranked.filter((p) => p.expertise > 0 && p.fit > 0);
+  const currentIsBest = Boolean(currentId && eligible[0]?.id === currentId);
+  const best = currentIsBest ? null : eligible.find((p) => p.id !== currentId) || null;
+  const anyExpertise = ranked.some((p) => p.id !== currentId && p.expertise > 0);
   return {
     current: issue.assignee || null,
     suggestion: best
@@ -164,20 +220,22 @@ export function suggestOwner(issue, queue) {
           why: `Related-issue owner: owns ${best.evidence.length} related issue(s) in the queue sample (${best.evidence.slice(0, 3).join(', ')}); sample load ${best.load} open.${issue.assignee ? ' Keep current owner unless reassigning.' : ''}` }
       : null,
     suggestionNote: best ? null
-      : anyExpertise
+      : currentIsBest
+        ? 'Current owner already owns related issues in the sample — no reassignment suggested.'
+        : anyExpertise
         ? 'Related-issue owners exist in the sample but are heavily loaded — no suggestion rather than overloading them.'
         : 'No evidence-based suggestion in this queue sample yet.',
     load: ranked.map((p) => ({ name: p.name, open: p.load })),
   };
 }
 
-export function triageQueue(queue, now = Date.now()) {
+export function triageQueue(queue, now = Date.now(), timeZone = DEFAULT_TIME_ZONE, queueMeta = null) {
   const open = queue.filter((i) => !isDone(i));
-  const scored = open.map((i) => ({ ...i, triage: scoreIssue(i, now) }))
+  const scored = open.map((i) => ({ ...i, triage: scoreIssue(i, now, timeZone) }))
     .sort((a, b) => b.triage.score - a.triage.score);
   return {
     issues: scored,
-    sample: { ...QUEUE_SAMPLE, fetched: scored.length, truncated: scored.length >= QUEUE_SAMPLE.limit },
+    sample: queueMeta || { ...QUEUE_SAMPLE, fetched: scored.length, truncated: scored.length > QUEUE_SAMPLE.limit, complete: scored.length <= QUEUE_SAMPLE.limit },
     summary: {
       total: scored.length,
       p1: scored.filter((i) => i.triage.band === 'P1').length,
@@ -189,7 +247,9 @@ export function triageQueue(queue, now = Date.now()) {
   };
 }
 
-export function buildQueue(issue, fetchedOrNull, searchError = null) {
+// hasMore: true/false when the search response says so (isLast/nextPageToken),
+// null when unknown — then a full page only means there MAY be more.
+export function buildQueue(issue, fetchedOrNull, searchError = null, hasMore = null) {
   if (!fetchedOrNull) {
     return {
       queue: isDone(issue) ? [] : [issue],
@@ -199,19 +259,20 @@ export function buildQueue(issue, fetchedOrNull, searchError = null) {
   }
   const queue = fetchedOrNull.filter((i) => !isDone(i));
   if (!isDone(issue) && !queue.some((i) => i.key === issue.key)) queue.push(issue);
+  const truncated = hasMore === true || (hasMore === null && fetchedOrNull.length >= QUEUE_SAMPLE.limit);
   return {
     queue,
     queueError: null,
-    queueMeta: { ...QUEUE_SAMPLE, fetched: queue.length, truncated: fetchedOrNull.length >= QUEUE_SAMPLE.limit, complete: fetchedOrNull.length < QUEUE_SAMPLE.limit },
+    queueMeta: { ...QUEUE_SAMPLE, fetched: queue.length, truncated, complete: !truncated },
   };
 }
 
-export function triageIssue(issue, queue, now = Date.now()) {
+export function triageIssue(issue, queue, now = Date.now(), timeZone = DEFAULT_TIME_ZONE, queueMeta = null) {
   return {
     issue,
-    triage: scoreIssue(issue, now),
+    triage: scoreIssue(issue, now, timeZone),
     duplicates: findDuplicates(issue, queue),
     owner: suggestOwner(issue, queue),
-    queue: triageQueue(queue, now),
+    queue: triageQueue(queue, now, timeZone, queueMeta),
   };
 }

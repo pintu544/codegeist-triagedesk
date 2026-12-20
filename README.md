@@ -7,15 +7,19 @@ Jira issue and TriageDesk shows, inside the issue panel:
   summing to the displayed score** (priority, age, staleness, unassigned,
   due-date proximity, hot labels, activity; when raw points exceed 100 the
   score is capped and the points are scaled proportionally, labelled as such)
-- due-date risk and stale flags (date-only due dates read as end-of-day IST;
+- due-date risk and stale flags (date-only due dates read as end-of-day in
+  the viewer's timezone, IST by default; impossible dates like 30 Feb are
+  flagged unreadable, never rolled over;
   unreadable dates are flagged, never guessed; Done/closed issues show
   "closed — no triage needed")
 - possible duplicates (summary-token similarity, Unicode-aware)
 - a related-issue owner suggestion (related-issue history vs current load;
   no suggestion when related owners are heavily loaded)
 - a **queue sample** at a glance: up to 50 least-recently updated open
-  issues — P1 / unassigned / stale / due-date-risk counts and the top 5 are
-  sample-based, not whole-project totals, and are labelled that way
+  issues, plus the current issue if it falls outside that sample — P1 /
+  unassigned / stale / due-date-risk counts and the top 5 are sample-based,
+  not whole-project totals, and are labelled that way (a full sample says
+  the project *may* have more, unless the search response proves it)
 
 No AI black box, no edits, no data leaving Atlassian: one scope
 (`read:jira-work`), `asUser()` reads, deterministic logic with unit tests.
@@ -43,7 +47,7 @@ id, not a placeholder. To fork: `npm install -g @forge/cli`, `forge login`,
 `forge install`.
 
 ## Develop / test
-- `npm test` — 22 unit tests over the pure triage engine (Node ≥22).
+- `npm test` — 30 unit tests over the pure triage engine (Node ≥22).
 - Engine: `src/lib/triage.js`; synthetic seed: `src/lib/seed.js`
   (labelled demo data only); resolver: `src/resolvers/index.js`;
   UI Kit panel: `src/frontend/index.jsx`; manifest: `manifest.yml`.
@@ -53,8 +57,11 @@ id, not a placeholder. To fork: `npm install -g @forge/cli`, `forge login`,
 Duplicate detection is summary-token similarity, not semantic search.
 Owner suggestion, duplicates, counts and top-5 use only the fetched queue
 sample (up to 50 least-recently updated open issues) and are labelled
-sample-based. Due-date risk uses the issue due date (end-of-day IST for
-date-only values); teams with custom SLA fields would map them in the
-resolver. Unknown/custom priorities are scored low and labelled, never
-guessed. If the queue search fails, the panel says so explicitly instead of
-presenting a 1-issue queue as the project.
+sample-based. Due-date risk uses the issue due date (end-of-day in the
+viewer's timezone for date-only values); teams with custom SLA fields would
+map them in the resolver. Unknown/custom priorities are scored low and
+labelled, never guessed. If the queue search fails, the panel says so
+explicitly instead of presenting a 1-issue queue as the project; if the
+issue itself cannot be read, the panel shows an error with retry — synthetic
+demo data is never shown as a real issue's triage. Owner identity uses Jira
+accountIds, so same-named people are never merged.
