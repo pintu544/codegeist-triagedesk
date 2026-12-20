@@ -2,35 +2,199 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TriageDesk — preview (synthetic data)</title>
+<meta name="description" content="Explainable, read-only issue triage for Jira on Atlassian Forge. Preview mirror with synthetic data; every score shows its reasons.">
 <style>
-:root{--blue:#0052cc;--ink:#172b4d;--muted:#5e6c84;--line:#dfe1e6;--bg:#f4f5f7}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-header{background:var(--blue);color:#fff;padding:20px 24px}header h1{margin:0;font-size:22px}
-header p{margin:6px 0 0;opacity:.92;max-width:760px}
-main{max-width:980px;margin:24px auto;padding:0 16px 48px}
-.banner{background:#fffae6;border:1px solid #ffe380;border-radius:6px;padding:12px 16px;margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.stat,.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px}
-.stat b{font-size:26px;display:block}.stat span{color:var(--muted);font-size:13px}
-.card{margin-bottom:16px}h2{font-size:16px;margin:0 0 12px}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-.loz{display:inline-block;padding:2px 8px;border-radius:3px;font-size:12px;font-weight:700}
-.P1{background:#ffebe6;color:#bf2600}.P2{background:#eae6ff;color:#403294}.P3{background:#deebff;color:#0747a6}.P4{background:#e3fcef;color:#006644}
-button{background:var(--blue);color:#fff;border:0;border-radius:4px;padding:8px 14px;cursor:pointer;font-weight:600}
-select{padding:8px;border:1px solid var(--line);border-radius:4px;max-width:100%}
-small{color:var(--muted)}ul{margin:6px 0;padding-left:18px}
-@media(max-width:640px){table{font-size:13px}td:nth-child(3){display:none}}
+:root{
+  --ink:#172b4d;--muted:#44546f;--faint:#626f86;--line:#dfe1e6;--bg:#f7f8fa;--surface:#fff;
+  --blue:#0052cc;--blue-dark:#0747a6;
+  --p1:#bf2600;--p1-bg:#ffebe6;--p1-hero:#fff4f0;
+  --p2:#5e4db2;--p2-bg:#eae6ff;--p3:#0747a6;--p3-bg:#deebff;--p4:#006644;--p4-bg:#e3fcef;
+  --amber-bg:#fffae6;--amber-line:#f5cd47;--amber-ink:#7f5f01;
+  --radius:12px;--shadow:0 1px 2px rgba(9,30,66,.12),0 8px 24px -12px rgba(9,30,66,.25);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+::selection{background:#b3d4ff}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Top bar */
+.topbar{background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1080px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.wordmark{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.wordmark em{font-style:normal;color:var(--blue)}
+.tagline{color:var(--muted);font-size:13.5px}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber-ink);font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:999px}
+.pill i{width:8px;height:8px;border-radius:50%;background:#e2b203;display:block}
+
+main{max-width:1080px;margin:0 auto;padding:20px 20px 56px}
+.banner{background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:8px;padding:11px 16px;margin-bottom:18px;font-size:13.5px;color:#5c4700}
+.banner strong{color:var(--amber-ink)}
+
+/* Hero */
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:26px 28px;display:grid;grid-template-columns:1fr 300px;gap:28px;margin-bottom:18px;transition:box-shadow .6s ease}
+.hero.flash{box-shadow:0 0 0 3px var(--blue),var(--shadow)}
+.hero-main{display:flex;gap:26px;align-items:flex-start;min-width:0}
+.score-block{text-align:center;flex:none}
+.band{display:inline-block;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;padding:4px 14px;border-radius:6px}
+.band.P1{background:var(--p1)}.band.P2{background:var(--p2)}.band.P3{background:var(--p3)}.band.P4{background:var(--p4)}
+.score{font-size:104px;line-height:1;font-weight:800;letter-spacing:-.03em;margin:6px 0 0}
+.score small{font-size:22px;font-weight:600;color:var(--faint);letter-spacing:0}
+.score-cap{font-size:12.5px;color:var(--muted);max-width:190px;margin:6px auto 0}
+.hero-text{min-width:0;padding-top:8px}
+.issue-key{font-size:13px;font-weight:700;color:var(--blue);letter-spacing:.03em}
+.issue-summary{font-size:23px;line-height:1.25;font-weight:700;letter-spacing:-.015em;margin:4px 0 10px;text-wrap:balance}
+.action{font-size:16px;font-weight:600;margin:0 0 12px}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#f1f2f4;border-radius:6px;padding:4px 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.chip.due-critical{background:var(--p1-bg);color:var(--p1)}
+.chip.due-warn{background:#fff3eb;color:#a54800}
+
+/* Controls */
+.controls{border-left:1px solid var(--line);padding-left:28px;display:flex;flex-direction:column;gap:10px}
+.controls h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin:2px 0 0}
+label{font-size:13px;font-weight:600;color:var(--muted)}
+select{width:100%;min-height:44px;padding:9px 10px;border:1.5px solid #a5adba;border-radius:6px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+button{min-height:44px;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s ease}
+button:hover:not(:disabled){background:var(--blue-dark)}
+button:disabled{background:#a5adba;cursor:wait}
+button svg{flex:none}
+#lastrun{font-size:12.5px;color:var(--muted);min-height:2.6em}
+.readonly{font-size:12.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:10px;margin-top:auto}
+
+/* Reasons + side */
+.split{display:grid;grid-template-columns:3fr 2fr;gap:18px;margin-bottom:18px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px}
+.card h2{font-size:16px;margin:0 0 4px;letter-spacing:-.01em}
+.card .sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+.reason{display:grid;grid-template-columns:1fr 110px 44px;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #f1f2f4}
+.reason:last-of-type{border-bottom:0}
+.reason-label{font-size:14px}
+.bar{height:9px;background:#f1f2f4;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--blue);width:0;transition:width .45s cubic-bezier(.22,1,.36,1)}
+.bar i.hot{background:var(--p1)}
+.reason-pts{text-align:right;font-weight:700}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);margin-top:10px;padding-top:10px;font-weight:700}
+.total .num{font-size:19px}
+.side{display:flex;flex-direction:column;gap:18px}
+.owner-name{font-size:17px;font-weight:700;margin:2px 0 4px}
+.suggestion-tag{display:inline-block;background:var(--p3-bg);color:var(--p3);font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.03em}
+.side p{margin:6px 0;font-size:14px;color:var(--muted)}
+.side p strong{color:var(--ink)}
+.dup{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid #f1f2f4}
+.dup:last-child{border-bottom:0}
+.dup-key{font-weight:700;color:var(--blue);white-space:nowrap}
+.dup-sim{margin-left:auto;font-weight:700;white-space:nowrap;background:#f1f2f4;border-radius:6px;padding:2px 8px;font-size:13px}
+.dup-summary{font-size:13.5px;color:var(--muted)}
+
+/* Stats strip */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:18px;overflow:hidden}
+.stat{padding:16px 18px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{font-size:28px;display:block;line-height:1.1;letter-spacing:-.02em}
+.stat.alert b{color:var(--p1)}
+.stat span{color:var(--muted);font-size:12.5px;line-height:1.35;display:block;margin-top:3px}
+
+/* Queue */
+.queue-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.queue-head h2{margin:0}
+.qrow{display:grid;grid-template-columns:52px 1fr 150px 130px 118px;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #f1f2f4;border-radius:0;padding:12px 10px;min-height:56px;color:var(--ink);font-weight:400;cursor:pointer}
+.qrow:hover{background:#f7f8fa}
+.qrow.selected{background:#e9f2ff;box-shadow:inset 3px 0 0 var(--blue)}
+.loz{display:inline-block;padding:3px 0;width:42px;text-align:center;border-radius:5px;font-size:12.5px;font-weight:800}
+.loz.P1{background:var(--p1-bg);color:var(--p1)}.loz.P2{background:var(--p2-bg);color:var(--p2)}
+.loz.P3{background:var(--p3-bg);color:var(--p3)}.loz.P4{background:var(--p4-bg);color:var(--p4)}
+.q-key{font-weight:700;font-size:13px;color:var(--blue)}
+.q-summary{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-owner,.q-due{font-size:13.5px;color:var(--muted)}
+.q-due.critical{color:var(--p1);font-weight:700}
+.q-score{display:flex;align-items:center;gap:9px;justify-content:flex-end}
+.q-score b{font-size:17px;min-width:34px;text-align:right}
+.q-bar{width:52px;height:7px;background:#f1f2f4;border-radius:99px;overflow:hidden}
+.q-bar i{display:block;height:100%;border-radius:99px}
+.q-bar i.P1{background:var(--p1)}.q-bar i.P2{background:var(--p2)}.q-bar i.P3{background:var(--p3)}.q-bar i.P4{background:var(--p4)}
+.footnote{font-size:13px;color:var(--muted);margin:16px 2px 0;max-width:75ch}
+footer{max-width:1080px;margin:0 auto;padding:0 20px 36px;font-size:13px;color:var(--faint)}
+
+@media(max-width:860px){
+  .hero{grid-template-columns:1fr;padding:22px}
+  .controls{border-left:0;border-top:1px solid var(--line);padding:18px 0 0}
+  .split{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat{border-top:1px solid var(--line)}
+  .stat:nth-child(-n+2){border-top:0}
+  .stat:nth-child(odd){border-left:0}
+  .stat:last-child{grid-column:span 2}
+}
+@media(max-width:640px){
+  main{padding:14px 12px 44px}
+  .hero-main{flex-direction:column;gap:14px}
+  .score-block{text-align:left;display:flex;align-items:center;gap:16px}
+  .score{font-size:76px;margin:0}
+  .score-cap{margin:0}
+  .issue-summary{font-size:20px}
+  .reason{grid-template-columns:1fr 64px 40px}
+  .qrow{grid-template-columns:48px 1fr auto;grid-template-areas:"band main score" "band meta meta";row-gap:3px}
+  .qrow .loz{grid-area:band}.q-main{grid-area:main}.q-score{grid-area:score}
+  .q-meta{grid-area:meta;display:flex;gap:14px}
+  .q-summary{white-space:normal}
+}
+@media(min-width:641px){.q-meta{display:contents}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  html{scroll-behavior:auto}
+}
 </style></head><body>
-<header><h1>TriageDesk</h1><p>Explainable, read-only issue triage for Jira — built on Atlassian Forge (UI Kit issue panel). Every score shows its reasons; nothing is edited behind your back.</p></header>
+<header class="topbar"><div class="topbar-in">
+  <span class="wordmark">Triage<em>Desk</em></span>
+  <span class="tagline">Explainable, read-only issue triage for Jira — Atlassian Forge</span>
+  <span class="pill"><i></i>Synthetic preview</span>
+</div></header>
 <main>
-<div class="banner"><strong>Preview mirror with synthetic data.</strong> This page runs the exact triage engine from the Forge app on invented demo issues. The real app runs inside Jira via a Forge installation link.</div>
-<div class="grid" id="stats"></div>
-<section class="card"><h2>Inspect an issue</h2>
-<label>Issue <select id="pick"></select></label> <button id="rerun" type="button">Re-run triage</button> <small id="lastrun" aria-live="polite"></small>
-<div id="detail" style="margin-top:14px"></div></section>
-<section class="card"><h2>Queue sample, ranked by triage score</h2><p><small>Synthetic sample of 8 invented issues. In live Jira the queue is a sample of up to 50 least-recently updated open issues — counts, top-5, duplicates and owner load are sample-based, not whole-project totals.</small></p><div id="queue"></div>
-<p><small>Scoring: priority, age, staleness, unassigned, due-date proximity, hot labels, discussion and links — each point listed per issue. Owner suggestions cite related issues and current load.</small></p></section>
+<div class="banner"><strong>Preview mirror with synthetic data.</strong> This page runs the exact triage engine from the Forge app on invented demo issues. The real app runs inside Jira via a Forge installation link. Every score shows its reasons; nothing is edited behind your back.</div>
+
+<section class="hero" id="hero" aria-label="Selected issue triage">
+  <div class="hero-main" id="detail"></div>
+  <div class="controls">
+    <h2>Inspect an issue</h2>
+    <label for="pick">Issue</label>
+    <select id="pick"></select>
+    <button id="rerun" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span id="rerun-label">Re-run triage</span>
+    </button>
+    <small id="lastrun" aria-live="polite"></small>
+    <p class="readonly">Read-only by design: one Forge scope, <strong>read:jira-work</strong>. TriageDesk suggests — a human decides.</p>
+  </div>
+</section>
+
+<div class="split">
+  <section class="card" aria-label="Score reasons">
+    <h2>Why this score</h2>
+    <p class="sub">Every point is listed. The points sum to the score — no black box.</p>
+    <div id="reasons"></div>
+  </section>
+  <div class="side">
+    <section class="card" aria-label="Owner suggestion"><h2>Owner</h2><div id="owner"></div></section>
+    <section class="card" id="dup-card" aria-label="Possible duplicates">
+      <h2>Possible duplicates</h2>
+      <p class="sub">Summary similarity, within the sample.</p>
+      <div id="dups"></div>
+    </section>
+  </div>
+</div>
+
+<div class="stats" id="stats" aria-label="Queue sample summary"></div>
+
+<section class="card" aria-label="Ranked queue sample">
+  <div class="queue-head"><h2>Queue sample, ranked by triage score</h2></div>
+  <p class="sub">Synthetic sample of 8 invented issues. In live Jira the queue is a sample of up to 50 least-recently updated open issues — counts, top-5, duplicates and owner load are sample-based, not whole-project totals. Select a row to inspect it.</p>
+  <div id="queue"></div>
+</section>
+<p class="footnote">Scoring: priority, age, staleness, unassigned, due-date proximity, hot labels, discussion and links — each point listed per issue. Owner suggestions cite related issues and current load. A Done issue simply says: closed, no triage needed. Unknown priorities and unreadable dates are flagged, never guessed.</p>
 </main>
+<footer>TriageDesk · Atlassian Forge UI Kit issue panel · deterministic logic, 30 unit tests · preview data is synthetic</footer>
 <script type="module">
 import { triageIssue } from './triage.js';
 import { makeSeedQueue } from './seed.js';
@@ -43,26 +207,62 @@ const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function render(){
   const issue = seed.find(i=>i.key===pick.value) || seed[0];
   const r = triageIssue(issue, seed, Date.now(), viewerTz);
-  const s = r.queue.summary;
+  const s = r.queue.summary, t = r.triage;
   document.getElementById('stats').innerHTML =
-    [[s.total,'open in sample'],[s.p1,'P1 in sample — triage now'],[s.unassigned,'unassigned in sample'],[s.stale,'stale in sample (7d+ idle)'],[s.slaRisk,'due-date risk in sample (overdue or due ≤72h)']]
-    .map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+    [[s.total,'open in sample',''],[s.p1,'P1 in sample — triage now','alert'],[s.unassigned,'unassigned in sample',''],[s.stale,'stale in sample (7d+ idle)',''],[s.slaRisk,'due-date risk in sample (overdue or due ≤72h)','']]
+    .map(([n,l,c])=>`<div class="stat ${c}"><b class="num">${n}</b><span>${l}</span></div>`).join('');
+  const dueCls = ['critical','overdue'].includes(t.sla.level) ? 'due-critical' : (t.sla.level==='high' ? 'due-warn' : '');
   document.getElementById('detail').innerHTML = `
-    <p><span class="loz ${r.triage.band}">${r.triage.band}</span> <strong>${esc(issue.key)}</strong>
-    · score ${r.triage.score}/100${r.triage.capped?` (capped; raw ${r.triage.rawScore}, points scaled to sum to the score)`:''} · Due: ${esc(r.triage.sla.label)}</p>
-    <p>${esc(r.triage.action)}</p>
-    <strong>Why this score</strong> (points sum to the score)<ul>${r.triage.reasons.map(x=>`<li>+${x.points} — ${esc(x.label)}</li>`).join('')}</ul>
-    <p><strong>Owner:</strong> ${r.owner.current?esc(r.owner.current):'Unassigned.'}
-    ${r.owner.suggestion?`Suggested: <strong>${esc(r.owner.suggestion.name)}</strong> — ${esc(r.owner.suggestion.why)}`:esc(r.owner.suggestionNote||'')}</p>
-    ${r.duplicates.length?`<p><strong>Possible duplicates (summary similarity, sample):</strong> ${r.duplicates.map(d=>`${esc(d.key)} (${Math.round(d.similarity*100)}% similar) — ${esc(d.summary)}`).join('; ')}</p>`:''}`;
-  document.getElementById('queue').innerHTML =
-    `<table><tr><th>Band</th><th>Issue</th><th>Owner</th><th>Due</th><th>Score</th></tr>${
-    r.queue.issues.map(i=>`<tr><td><span class="loz ${i.triage.band}">${i.triage.band}</span></td>
-      <td><strong>${esc(i.key)}</strong> ${esc(i.summary)}</td><td>${esc(i.assignee||'—')}</td>
-      <td>${esc(i.triage.sla.label)}</td><td>${i.triage.score}</td></tr>`).join('')}</table>`;
+    <div class="score-block">
+      <div><span class="band ${t.band}">${t.band}</span>
+      <div class="score num">${t.score}<small>/100</small></div></div>
+      ${t.capped?`<p class="score-cap">Capped — raw ${t.rawScore}, points scaled to sum to the score</p>`:''}
+    </div>
+    <div class="hero-text">
+      <div class="issue-key">${esc(issue.key)} · ${esc(issue.status||'')}</div>
+      <h1 class="issue-summary">${esc(issue.summary)}</h1>
+      <p class="action">${esc(t.action)}</p>
+      <div class="meta">
+        <span class="chip ${dueCls}">${esc(t.sla.label)}</span>
+        <span class="chip">${r.owner.current?`Owner: ${esc(r.owner.current)}`:'Unassigned'}</span>
+        ${(issue.labels||[]).map(l=>`<span class="chip">${esc(l)}</span>`).join('')}
+      </div>
+    </div>`;
+  const maxPts = Math.max(...t.reasons.map(x=>x.points), 1);
+  document.getElementById('reasons').innerHTML =
+    t.reasons.map(x=>`<div class="reason"><span class="reason-label">${esc(x.label)}</span>
+      <span class="bar" aria-hidden="true"><i class="${x.points>=15?'hot':''}" data-w="${Math.round(x.points/maxPts*100)}"></i></span>
+      <span class="reason-pts num">+${x.points}</span></div>`).join('')
+    + `<div class="total"><span>Total — points sum to the score</span><span class="num">= ${t.score}</span></div>`;
+  requestAnimationFrame(()=>document.querySelectorAll('.bar i').forEach(el=>{ el.style.width = el.dataset.w + '%'; }));
+  document.getElementById('owner').innerHTML = `
+    <p>Current: <strong>${r.owner.current?esc(r.owner.current):'Unassigned'}</strong></p>
+    ${r.owner.suggestion?`<span class="suggestion-tag">SUGGESTION ONLY</span>
+      <div class="owner-name">${esc(r.owner.suggestion.name)}</div>
+      <p>${esc(r.owner.suggestion.why)}</p>`
+      :`<p>${esc(r.owner.suggestionNote||'No owner suggestion for this issue.')}</p>`}`;
+  const dupCard = document.getElementById('dup-card');
+  dupCard.style.display = r.duplicates.length ? '' : 'none';
+  document.getElementById('dups').innerHTML = r.duplicates.map(d=>
+    `<div class="dup"><span class="dup-key">${esc(d.key)}</span>
+     <span class="dup-summary">${esc(d.summary)}</span>
+     <span class="dup-sim num">${Math.round(d.similarity*100)}% similar</span></div>`).join('');
+  document.getElementById('queue').innerHTML = r.queue.issues.map(i=>`
+    <button type="button" class="qrow${i.key===issue.key?' selected':''}" data-key="${esc(i.key)}" aria-pressed="${i.key===issue.key}">
+      <span class="loz ${i.triage.band}">${i.triage.band}</span>
+      <span class="q-main"><span class="q-key">${esc(i.key)}</span><br><span class="q-summary">${esc(i.summary)}</span></span>
+      <span class="q-meta"><span class="q-owner">${esc(i.assignee||'Unassigned')}</span>
+      <span class="q-due${['critical','overdue'].includes(i.triage.sla.level)?' critical':''}">${esc(i.triage.sla.label)}</span></span>
+      <span class="q-score"><span class="q-bar" aria-hidden="true"><i class="${i.triage.band}" style="width:${i.triage.score}%"></i></span><b class="num">${i.triage.score}</b></span>
+    </button>`).join('');
+  document.querySelectorAll('.qrow').forEach(row=>row.addEventListener('click',()=>{
+    pick.value = row.dataset.key; render();
+    document.getElementById('hero').scrollIntoView({behavior:'smooth',block:'start'});
+  }));
 }
 pick.addEventListener('change', render);
 const rerunBtn = document.getElementById('rerun');
+const rerunLabel = document.getElementById('rerun-label');
 const lastRun = document.getElementById('lastrun');
 let runCount = 0;
 function stampRun() {
@@ -72,9 +272,7 @@ function stampRun() {
 rerunBtn.addEventListener('click', () => {
   const selected = pick.value;
   rerunBtn.disabled = true;
-  rerunBtn.textContent = 'Re-running…';
-  // Let the button state paint before the (instant) recompute, so the click
-  // is visibly acknowledged even though the synthetic seed is deterministic.
+  rerunLabel.textContent = 'Re-running…';
   requestAnimationFrame(() => setTimeout(() => {
     seed = makeSeedQueue();
     fillPick();
@@ -82,11 +280,10 @@ rerunBtn.addEventListener('click', () => {
     render();
     stampRun();
     rerunBtn.disabled = false;
-    rerunBtn.textContent = 'Re-run triage';
-    const detail = document.getElementById('detail');
-    detail.style.transition = 'opacity .15s';
-    detail.style.opacity = '0.35';
-    requestAnimationFrame(() => { detail.style.opacity = '1'; });
+    rerunLabel.textContent = 'Re-run triage';
+    const hero = document.getElementById('hero');
+    hero.classList.add('flash');
+    setTimeout(()=>hero.classList.remove('flash'), 650);
   }, 250));
 });
 render();
